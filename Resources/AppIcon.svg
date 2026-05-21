@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="160" y1="120" x2="864" y2="904" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1FD760"/>
+      <stop offset="0.55" stop-color="#1579F2"/>
+      <stop offset="1" stop-color="#10131A"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="240" y1="156" x2="784" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="120" y="130" width="784" height="776" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="28" stdDeviation="30" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="226" fill="url(#bg)"/>
+  <path d="M176 290C282 172 437 132 592 166C735 198 835 297 878 420C797 333 687 279 558 264C410 247 277 285 176 290Z" fill="url(#shine)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="184" y="382" width="656" height="260" rx="130" fill="#F8FAFC"/>
+    <rect x="230" y="430" width="116" height="116" rx="34" fill="#111827"/>
+    <path d="M302 466V521C302 537 291 548 276 548C262 548 251 539 251 525C251 511 263 501 278 501C283 501 288 502 292 504V466H302Z" fill="#F8FAFC"/>
+    <rect x="388" y="438" width="296" height="24" rx="12" fill="#111827"/>
+    <rect x="388" y="486" width="390" height="24" rx="12" fill="#111827" opacity="0.72"/>
+    <rect x="388" y="534" width="248" height="24" rx="12" fill="#111827" opacity="0.44"/>
+  </g>
+
+  <path d="M762 328L824 390L762 452" fill="none" stroke="#F8FAFC" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
