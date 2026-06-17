@@ -69,10 +69,32 @@ Sources/NowPlayingBar/NowPlayingBarApp.swift
 - クリック時 popover で大きめのジャケット表示
 - popover に曲名、アーティスト、アルバム、再生状態を表示
 - popover の再生状態を小さなステータス pill として表示
+- メニューバー表示幅は曲名の長短に関係なく設定値を維持
+- 文字数ではなく実際の描画幅を基準に marquee スクロールを開始
+- 操作中も止まりにくいよう marquee タイマーを common RunLoop mode で実行
+- 曲が変わった時、約1.5秒の強い緑フラッシュ、横切るシャイン、ジャケットの大きめバウンス、
+  曲名のスライドイン、光の粒12個を一度だけ再生
 - SF Symbols のアイコン操作ボタン
   - previous track
   - playpause
   - next track
+- Spotify アプリを開くボタン
+- Spotify Web API のPKCE接続
+  - Client ID は `UserDefaults` に保存
+  - access token / refresh token はKeychainに保存
+  - Redirect URI は `nowplayingbar://spotify-callback`
+- Web API接続時、popover に再生位置、shuffle/repeat、人気度、リリース年、explicit、アーティスト画像、
+  ジャンル、フォロワー数、アーティスト人気度を表示
+- popover 背景はアルバムジャケットを全面表示し、曲情報・再生操作・補助操作を下部HUDとして直接オーバーレイ
+- popover は `430 x 580` に固定し、内容が下部で見切れないようにしている
+- 再生操作と補助操作は丸いmaterialアイコンボタン。hover時に明るくなり、軽く拡大する
+- popover のジャケットとアーティストカードからSpotifyを開ける
+- Spotify API設定とMenu Bar幅設定はpopover内のDisclosureGroupではなく、歯車ボタンから開く別ウィンドウに移動
+- popover 下部は小さなアイコンボタンだけに整理
+  - Refresh
+  - Open Spotify
+  - Settings
+- Quitはpopoverから外し、設定ウィンドウ内に配置
 - Spotify が操作不可の状態では操作ボタンを disabled
 - メニューバーのジャケット画像を中央クロップ + 角丸で表示
 - Refresh

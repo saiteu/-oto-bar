@@ -72,6 +72,27 @@ System Settings > Privacy & Security > Automation > NowPlayingBar > Spotify
 
 The app includes `NSAppleEventsUsageDescription` in `Info.plist`, which is required for this permission prompt.
 
+## Spotify Web API
+
+The menu bar display still works through AppleScript. The popover can also use
+the Spotify Web API for richer details.
+
+To enable it:
+
+1. Create an app in the Spotify Developer Dashboard.
+2. Add this Redirect URI to the Spotify app:
+
+```text
+nowplayingbar://spotify-callback
+```
+
+3. Open the NowPlayingBar popover.
+4. Choose the gear button to open settings.
+5. Paste the Spotify Client ID and choose `Connect`.
+
+NowPlayingBar uses Authorization Code with PKCE. The Client ID is stored in
+`UserDefaults`; Spotify access and refresh tokens are stored in Keychain.
+
 ## Spotify Controls
 
 Click the menu bar item to open the popover. It shows:
@@ -81,10 +102,18 @@ Click the menu bar item to open the popover. It shows:
 - Album
 - Playback state
 - Small album artwork in the menu bar when Spotify exposes an artwork URL
-- Larger album artwork in the popover
+- A track-change celebration with a green flash, sweeping shine, artwork bounce,
+  sliding title, and small light particles
+- Full album artwork backdrop with bottom HUD-style overlaid playback controls
+- Larger clickable album artwork in the popover
+- Circular material playback and utility buttons
+- Playback progress when Spotify Web API is connected
+- Shuffle and repeat state when Spotify Web API is connected
+- Track popularity, release year, and explicit status when Spotify Web API is connected
+- Artist image, genres, follower count, and popularity when Spotify Web API is connected
 - Icon buttons for Play/Pause, Next Track, and Previous Track
-- Refresh
-- Quit
+- Icon buttons for refresh, opening Spotify, and settings
+- Settings window for Spotify API, menu bar width options, and quitting the app
 
 ## Implementation Notes
 
@@ -92,4 +121,6 @@ Click the menu bar item to open the popover. It shows:
 - SwiftUI is used for the popover content.
 - Spotify is polled every 2 seconds.
 - Spotify data and controls are handled through `NSAppleScript`.
-- Long menu bar text is truncated to keep the status item reasonable.
+- Spotify Web API enrichment is handled through PKCE auth and Keychain-stored tokens.
+- The menu bar item keeps the configured width instead of shrinking with each title.
+- Text scrolls when its measured width is wider than the available title area.
