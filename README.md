@@ -91,7 +91,17 @@ nowplayingbar://spotify-callback
 5. Paste the Spotify Client ID and choose `Connect`.
 
 NowPlayingBar uses Authorization Code with PKCE. The Client ID is stored in
-`UserDefaults`; Spotify access and refresh tokens are stored in Keychain.
+`UserDefaults`; Spotify access and refresh tokens are stored in Keychain with
+the Client ID and authorization scopes that issued them.
+
+Spotify refresh tokens are not permanent: Spotify's Dashboard-issued refresh
+tokens expire after 6 months. NowPlayingBar refreshes the hourly access token
+automatically until that happens, then shows `Reconnect required: Spotify
+session expired` instead of silently falling back to `Not connected`.
+
+New Spotify API features may add scopes. If settings shows `Reconnect required:
+Spotify permissions updated`, choose `Reconnect` once so Spotify can grant the
+new permissions.
 
 ## Spotify Controls
 
@@ -111,9 +121,15 @@ Click the menu bar item to open the popover. It shows:
 - Shuffle and repeat state when Spotify Web API is connected
 - Track popularity, release year, and explicit status when Spotify Web API is connected
 - Artist image, genres, follower count, and popularity when Spotify Web API is connected
+- Genre Tags and an Artist Orbit of related artists when Spotify Web API is connected
+- Saved track and followed artist state, with compact toggle buttons
+- Saving tracks and checking followed artists use Spotify's `/me/library`
+  endpoints. Older track-specific and follow-specific endpoints are deprecated
+  by Spotify; artist follow/unfollow keeps a legacy fallback for compatibility.
 - Icon buttons for Play/Pause, Next Track, and Previous Track
-- Icon buttons for refresh, opening Spotify, and settings
-- Settings window for Spotify API, menu bar width options, and quitting the app
+- A square album-art popover with playback controls and utility buttons overlaid on top of the artwork
+- Icon buttons for opening Spotify and settings
+- Settings window for Spotify API, refresh, menu bar width options, and quitting the app
 
 ## Implementation Notes
 

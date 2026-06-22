@@ -90,7 +90,7 @@ final class StatusItemController: NSObject, ObservableObject {
         super.init()
 
         popover.behavior = .transient
-        popover.contentSize = NSSize(width: 430, height: 580)
+        popover.contentSize = NSSize(width: PopoverLayout.artworkSize, height: PopoverLayout.artworkSize)
         popover.contentViewController = NSHostingController(
             rootView: NowPlayingPopoverView(
                 model: model,
@@ -497,13 +497,17 @@ final class NowPlayingStatusView: NSView {
     }
 }
 
+enum PopoverLayout {
+    static let artworkSize: CGFloat = 430
+}
+
 struct NowPlayingPopoverView: View {
     @ObservedObject var model: SpotifyNowPlayingModel
     @ObservedObject var settings: AppSettings
     let openSettings: () -> Void
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .bottom) {
             AlbumBackdropView(url: model.displayArtworkURL)
 
             VStack(alignment: .leading, spacing: 0) {
@@ -517,19 +521,19 @@ struct NowPlayingPopoverView: View {
 
                 Spacer()
 
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 6) {
                         PlaybackPill(state: model.track.playbackState)
 
                         Text(model.track.title.isEmpty ? model.menuBarTitle : model.track.title)
-                            .font(.system(size: 28, weight: .bold))
+                            .font(.system(size: 22, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(2)
                             .minimumScaleFactor(0.72)
                             .textSelection(.enabled)
 
                         Text(model.track.artist.isEmpty ? "Unknown artist" : model.track.artist)
-                            .font(.headline.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.90))
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
@@ -561,10 +565,10 @@ struct NowPlayingPopoverView: View {
 
                     PlaybackProgressView(info: model.richInfo)
 
-                    HStack(spacing: 22) {
+                    HStack(spacing: 16) {
                         Spacer()
 
-                        PlaybackControlButton(systemName: "backward.fill", label: "Previous Track", size: 56) {
+                        PlaybackControlButton(systemName: "backward.fill", label: "Previous Track", size: 46) {
                             model.runControl(.previous)
                         }
                         .disabled(!model.canControlSpotify)
@@ -572,14 +576,14 @@ struct NowPlayingPopoverView: View {
                         PlaybackControlButton(
                             systemName: model.track.playbackState == .playing ? "pause.fill" : "play.fill",
                             label: model.track.playbackState == .playing ? "Pause" : "Play",
-                            size: 68
+                            size: 58
                         ) {
                             model.runControl(.playPause)
                         }
                         .keyboardShortcut(.space, modifiers: [])
                         .disabled(!model.canControlSpotify)
 
-                        PlaybackControlButton(systemName: "forward.fill", label: "Next Track", size: 56) {
+                        PlaybackControlButton(systemName: "forward.fill", label: "Next Track", size: 46) {
                             model.runControl(.next)
                         }
                         .disabled(!model.canControlSpotify)
@@ -588,10 +592,6 @@ struct NowPlayingPopoverView: View {
                     }
 
                     HStack(spacing: 8) {
-                        ArtistOverlayLink(info: model.richInfo) {
-                            model.openCurrentArtist()
-                        }
-
                         if model.richInfo.hasPlaybackState {
                             if let shuffleEnabled = model.richInfo.shuffleEnabled {
                                 InfoChip(label: shuffleEnabled ? "Shuffle On" : "Shuffle Off", systemName: "shuffle")
@@ -603,39 +603,65 @@ struct NowPlayingPopoverView: View {
 
                         Spacer(minLength: 0)
 
-                        CompactIconButton(systemName: "arrow.clockwise", label: "Refresh") {
-                            model.refresh()
+                        LibraryStateButton(
+                            isActive: model.richInfo.isTrackSaved,
+                            activeLabel: "Saved",
+                            inactiveLabel: "Save",
+                            systemName: "heart.fill"
+                        ) {
+                            model.toggleTrackSaved()
                         }
+                        .disabled(model.richInfo.trackID == nil)
 
-                        CompactIconButton(systemName: "arrow.up.forward.app", label: "Open Spotify") {
-                            model.openCurrentTrack()
+                        LibraryStateButton(
+                            isActive: model.richInfo.isArtistFollowed,
+                            activeLabel: "Following",
+                            inactiveLabel: "Follow",
+                            systemName: "person.crop.circle.badge.checkmark"
+                        ) {
+                            model.toggleArtistFollowed()
                         }
-                        .disabled(model.currentTrackURL == nil)
+                        .disabled(model.richInfo.artistID == nil)
+
+                        SpotifyOpenButton {
+                            model.openSpotifyApp()
+                        }
                     }
+
+                    if model.shouldShowAuthorizationNotice {
+                        Label(model.authorizationStatusText, systemImage: model.spotifyAuthorizationIconName)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(model.spotifyAuthorizationTint)
+                            .lineLimit(2)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(.black.opacity(0.24), in: Capsule())
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
+
                 }
+                .padding(.horizontal, 8)
+                .padding(.bottom, 4)
                 .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 4)
             }
-            .padding(16)
+            .padding(14)
         }
-        .frame(width: 430, height: 580)
+        .frame(width: PopoverLayout.artworkSize, height: PopoverLayout.artworkSize)
         .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 }
 
 struct AlbumBackdropView: View {
     let url: URL?
+    private let popoverSize = CGSize(width: PopoverLayout.artworkSize, height: PopoverLayout.artworkSize)
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             if let url {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFill()
-                            .saturation(1.08)
-                            .scaleEffect(1.02)
+                        fittedArtwork(image)
                     default:
                         fallback
                     }
@@ -646,10 +672,10 @@ struct AlbumBackdropView: View {
 
             LinearGradient(
                 colors: [
-                    .black.opacity(0.10),
-                    .black.opacity(0.22),
-                    .black.opacity(0.76),
-                    .black.opacity(0.90)
+                    .black.opacity(0.06),
+                    .clear,
+                    .black.opacity(0.46),
+                    .black.opacity(0.78)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -665,8 +691,27 @@ struct AlbumBackdropView: View {
                 endPoint: .trailing
             )
         }
-        .frame(width: 430, height: 580)
+        .frame(width: popoverSize.width, height: popoverSize.height)
         .clipped()
+    }
+
+    private func fittedArtwork(_ image: Image) -> some View {
+        ZStack {
+            image
+                .resizable()
+                .scaledToFill()
+                .frame(width: popoverSize.width, height: popoverSize.height)
+                .blur(radius: 18)
+                .saturation(1.18)
+                .scaleEffect(1.10)
+                .opacity(0.72)
+
+            image
+                .resizable()
+                .scaledToFill()
+                .frame(width: popoverSize.width, height: popoverSize.height)
+                .saturation(1.08)
+        }
     }
 
     private var fallback: some View {
@@ -735,6 +780,93 @@ struct PlaybackProgressView: View {
     }
 }
 
+struct ArtistDiscoveryPanel: View {
+    @ObservedObject var model: SpotifyNowPlayingModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if model.richInfo.hasGenreTags {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Genre Tags")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white.opacity(0.58))
+                        .textCase(.uppercase)
+
+                    WrapRow(spacing: 6) {
+                        ForEach(model.richInfo.genreTags.prefix(4), id: \.self) { genre in
+                            InfoChip(label: genre.capitalized, systemName: "tag.fill")
+                        }
+                    }
+                }
+            }
+
+            if model.richInfo.hasRelatedArtists {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Artist Orbit")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white.opacity(0.58))
+                        .textCase(.uppercase)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(model.richInfo.relatedArtists.prefix(6)) { artist in
+                                ArtistOrbitButton(artist: artist) {
+                                    model.openRelatedArtist(artist)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(.white.opacity(0.10), lineWidth: 1)
+        }
+        .opacity(model.richInfo.hasDiscoveryContent ? 1 : 0)
+        .frame(height: model.richInfo.hasDiscoveryContent ? nil : 0)
+    }
+}
+
+struct ArtistOrbitButton: View {
+    let artist: SpotifyRelatedArtist
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                ArtworkCircleView(url: artist.imageURL, size: 46)
+                    .overlay(alignment: .bottomTrailing) {
+                        Circle()
+                            .fill(.green)
+                            .frame(width: 9, height: 9)
+                            .overlay(Circle().stroke(.black.opacity(0.45), lineWidth: 1))
+                    }
+
+                Text(artist.name)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .lineLimit(1)
+                    .frame(width: 58)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 6)
+            .background(.white.opacity(isHovered ? 0.16 : 0.05), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .disabled(artist.spotifyURL == nil)
+        .scaleEffect(isHovered ? 1.04 : 1)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .onHover { isHovered = $0 }
+        .help("Open \(artist.name) in Spotify")
+    }
+}
+
 struct ArtistOverlayLink: View {
     let info: SpotifyRichInfo
     let openArtist: () -> Void
@@ -787,9 +919,9 @@ struct SpotifyConnectionView: View {
                 .textFieldStyle(.roundedBorder)
 
             HStack {
-                Label(model.authorizationStatusText, systemImage: model.isSpotifyAuthorized ? "checkmark.seal.fill" : "key.fill")
+                Label(model.authorizationStatusText, systemImage: model.spotifyAuthorizationIconName)
                     .font(.caption)
-                    .foregroundStyle(model.isSpotifyAuthorized ? .green : .secondary)
+                    .foregroundStyle(model.spotifyAuthorizationTint)
 
                 Spacer()
 
@@ -806,6 +938,12 @@ struct SpotifyConnectionView: View {
                     } label: {
                         Label("Disconnect", systemImage: "xmark.circle")
                     }
+                }
+
+                Button {
+                    model.refresh()
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
                 }
             }
 
@@ -959,6 +1097,114 @@ struct CompactIconButton: View {
     }
 }
 
+struct SpotifyOpenButton: View {
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .fill(Color(red: 0.12, green: 0.84, blue: 0.38))
+
+                SpotifyGlyph()
+                    .stroke(.black.opacity(0.84), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                    .frame(width: 18, height: 14)
+            }
+            .frame(width: 34, height: 34)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .overlay {
+            Circle()
+                .stroke(.white.opacity(isHovered ? 0.30 : 0.14), lineWidth: 1)
+        }
+        .shadow(color: Color(red: 0.12, green: 0.84, blue: 0.38).opacity(isHovered ? 0.42 : 0.16), radius: isHovered ? 10 : 5)
+        .scaleEffect(isHovered ? 1.07 : 1)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .onHover { isHovered = $0 }
+        .help("Open Spotify")
+        .accessibilityLabel("Open Spotify")
+    }
+}
+
+struct SpotifyGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let left = rect.minX + 1
+        let right = rect.maxX - 1
+        let midX = rect.midX
+
+        path.move(to: CGPoint(x: left, y: rect.minY + 3))
+        path.addQuadCurve(
+            to: CGPoint(x: right, y: rect.minY + 5),
+            control: CGPoint(x: midX, y: rect.minY - 1)
+        )
+
+        path.move(to: CGPoint(x: left + 2, y: rect.midY))
+        path.addQuadCurve(
+            to: CGPoint(x: right - 2, y: rect.midY + 1.5),
+            control: CGPoint(x: midX, y: rect.midY - 2)
+        )
+
+        path.move(to: CGPoint(x: left + 4, y: rect.maxY - 3))
+        path.addQuadCurve(
+            to: CGPoint(x: right - 4, y: rect.maxY - 2),
+            control: CGPoint(x: midX, y: rect.maxY - 5)
+        )
+
+        return path
+    }
+}
+
+struct LibraryStateButton: View {
+    let isActive: Bool?
+    let activeLabel: String
+    let inactiveLabel: String
+    let systemName: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Label(label, systemImage: systemName)
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 8)
+                .background(background, in: Capsule())
+                .overlay {
+                    Capsule()
+                        .stroke(.white.opacity(isHovered ? 0.26 : 0.12), lineWidth: 1)
+                }
+        }
+        .buttonStyle(.plain)
+        .scaleEffect(isHovered ? 1.04 : 1)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .onHover { isHovered = $0 }
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private var label: String {
+        guard let isActive else { return inactiveLabel }
+        return isActive ? activeLabel : inactiveLabel
+    }
+
+    private var foreground: Color {
+        isActive == true ? .black.opacity(0.82) : .white.opacity(0.86)
+    }
+
+    private var background: Color {
+        if isActive == true {
+            return Color(red: 0.92, green: 0.94, blue: 0.96).opacity(isHovered ? 0.96 : 0.82)
+        }
+
+        return .white.opacity(isHovered ? 0.18 : 0.09)
+    }
+}
+
 struct ArtworkView: View {
     let url: URL?
     let size: CGFloat
@@ -1006,13 +1252,14 @@ final class SpotifyNowPlayingModel: ObservableObject {
 
     private let settings: AppSettings
     private var tokenBundle: SpotifyTokenBundle?
+    private var persistentAuthorizationNotice: String?
     private var pendingAuthorization: SpotifyAuthorization.PendingRequest?
     private var pollingTask: Task<Void, Never>?
     private var artworkTask: Task<Void, Never>?
 
     init(settings: AppSettings) {
         self.settings = settings
-        tokenBundle = SpotifyTokenStore.load()
+        tokenBundle = SpotifyTokenStore.load(fallbackClientID: settings.spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines))
         updateAuthorizationStatus()
     }
 
@@ -1024,12 +1271,44 @@ final class SpotifyNowPlayingModel: ObservableObject {
         tokenBundle != nil
     }
 
+    var spotifyAuthorizationIconName: String {
+        if authorizationStatusText.hasPrefix("Connected") {
+            return "checkmark.seal.fill"
+        }
+
+        if authorizationStatusText.hasPrefix("Reconnect") || authorizationStatusText.contains("failed") {
+            return "exclamationmark.triangle.fill"
+        }
+
+        return "key.fill"
+    }
+
+    var spotifyAuthorizationTint: Color {
+        if authorizationStatusText.hasPrefix("Connected") {
+            return .green
+        }
+
+        if authorizationStatusText.hasPrefix("Reconnect") || authorizationStatusText.contains("failed") {
+            return .orange
+        }
+
+        return .secondary
+    }
+
     var displayArtworkURL: URL? {
         richInfo.albumArtworkURL ?? track.artworkURL
     }
 
     var currentTrackURL: URL? {
         richInfo.trackSpotifyURL
+    }
+
+    var canUseLibraryControls: Bool {
+        tokenBundle?.hasRequiredScopes == true
+    }
+
+    var shouldShowAuthorizationNotice: Bool {
+        authorizationStatusText != "Connected" && authorizationStatusText != "Not connected"
     }
 
     var menuBarTitle: String {
@@ -1073,6 +1352,7 @@ final class SpotifyNowPlayingModel: ObservableObject {
         }
 
         do {
+            persistentAuthorizationNotice = nil
             let request = try SpotifyAuthorization.makeAuthorizationRequest(clientID: clientID)
             pendingAuthorization = request
             SpotifyAuthorization.savePendingRequest(request)
@@ -1088,6 +1368,7 @@ final class SpotifyNowPlayingModel: ObservableObject {
         SpotifyTokenStore.delete()
         tokenBundle = nil
         richInfo = .empty
+        persistentAuthorizationNotice = nil
         pendingAuthorization = nil
         updateAuthorizationStatus()
         onChange?()
@@ -1129,6 +1410,7 @@ final class SpotifyNowPlayingModel: ObservableObject {
                     clientID: pendingAuthorization.clientID
                 )
                 tokenBundle = token
+                persistentAuthorizationNotice = nil
                 SpotifyTokenStore.save(token)
                 self.pendingAuthorization = nil
                 SpotifyAuthorization.clearPendingRequest()
@@ -1156,9 +1438,63 @@ final class SpotifyNowPlayingModel: ObservableObject {
         }
     }
 
+    func openSpotifyApp() {
+        SpotifyAppLauncher.open()
+    }
+
     func openCurrentArtist() {
         guard let url = richInfo.artistSpotifyURL else { return }
         NSWorkspace.shared.open(url)
+    }
+
+    func openRelatedArtist(_ artist: SpotifyRelatedArtist) {
+        guard let url = artist.spotifyURL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    func toggleTrackSaved() {
+        guard let trackID = richInfo.trackID else { return }
+
+        Task {
+            guard let accessToken = await validAccessToken(requireFullScopes: true) else { return }
+
+            do {
+                let shouldSave = richInfo.isTrackSaved != true
+                try await SpotifyWebAPIClient.setTrackSaved(trackID: trackID, saved: shouldSave, accessToken: accessToken)
+                var updatedInfo = richInfo
+                updatedInfo.isTrackSaved = shouldSave
+                richInfo = updatedInfo
+            } catch {
+                authorizationStatusText = SpotifyWebAPIClient.userFacingMessage(for: error)
+                NSLog("Spotify save track error: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func toggleArtistFollowed() {
+        guard let artistID = richInfo.artistID else { return }
+
+        Task {
+            guard let accessToken = await validAccessToken(requireFullScopes: true) else { return }
+
+            do {
+                let isCurrentlyFollowed = try await SpotifyWebAPIClient.checkArtistFollowed(artistID: artistID, accessToken: accessToken)
+                let shouldFollow = !isCurrentlyFollowed
+                try await SpotifyWebAPIClient.setArtistFollowed(artistID: artistID, followed: shouldFollow, accessToken: accessToken)
+                var updatedInfo = richInfo
+                updatedInfo.isArtistFollowed = shouldFollow
+                richInfo = updatedInfo
+            } catch {
+                if let isFollowed = try? await SpotifyWebAPIClient.checkArtistFollowed(artistID: artistID, accessToken: accessToken) {
+                    var updatedInfo = richInfo
+                    updatedInfo.isArtistFollowed = isFollowed
+                    richInfo = updatedInfo
+                } else {
+                    authorizationStatusText = SpotifyWebAPIClient.userFacingMessage(for: error)
+                }
+                NSLog("Spotify follow artist error: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func refreshAsync() async {
@@ -1197,6 +1533,31 @@ final class SpotifyNowPlayingModel: ObservableObject {
                 } catch {
                     NSLog("Spotify artist refresh warning: \(error.localizedDescription)")
                 }
+
+                do {
+                    let related = try await SpotifyWebAPIClient.fetchRelatedArtists(id: artistID, accessToken: accessToken)
+                    info.relatedArtists = Array(related.prefix(8))
+                } catch {
+                    NSLog("Spotify related artists refresh warning: \(error.localizedDescription)")
+                }
+            }
+
+            if tokenBundle?.hasRequiredScopes == true {
+                if let trackID = playback.item?.id {
+                    do {
+                        info.isTrackSaved = try await SpotifyWebAPIClient.checkTrackSaved(trackID: trackID, accessToken: accessToken)
+                    } catch {
+                        NSLog("Spotify saved track refresh warning: \(error.localizedDescription)")
+                    }
+                }
+
+                if let artistID = playback.item?.artists.first?.id {
+                    do {
+                        info.isArtistFollowed = try await SpotifyWebAPIClient.checkArtistFollowed(artistID: artistID, accessToken: accessToken)
+                    } catch {
+                        NSLog("Spotify artist follow refresh warning: \(error.localizedDescription)")
+                    }
+                }
             }
 
             richInfo = info
@@ -1207,9 +1568,14 @@ final class SpotifyNowPlayingModel: ObservableObject {
         }
     }
 
-    private func validAccessToken() async -> String? {
+    private func validAccessToken(requireFullScopes: Bool = false) async -> String? {
         guard var tokenBundle else {
             updateAuthorizationStatus()
+            return nil
+        }
+
+        if requireFullScopes && !tokenBundle.hasRequiredScopes {
+            authorizationStatusText = "Reconnect required: Spotify permissions updated"
             return nil
         }
 
@@ -1221,21 +1587,50 @@ final class SpotifyNowPlayingModel: ObservableObject {
         do {
             tokenBundle = try await SpotifyWebAPIClient.refreshToken(
                 refreshToken: tokenBundle.refreshToken,
-                clientID: settings.spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines)
+                clientID: tokenBundle.clientID,
+                currentScopes: tokenBundle.scopes,
+                issuedAt: tokenBundle.issuedAt
             )
             self.tokenBundle = tokenBundle
             SpotifyTokenStore.save(tokenBundle)
             updateAuthorizationStatus()
             return tokenBundle.accessToken
         } catch {
-            authorizationStatusText = "Spotify token refresh failed"
+            authorizationStatusText = SpotifyWebAPIClient.refreshFailureMessage(for: error)
+            if SpotifyWebAPIClient.requiresReconnect(error) {
+                persistentAuthorizationNotice = authorizationStatusText
+                SpotifyTokenStore.delete()
+                self.tokenBundle = nil
+                richInfo = .empty
+            }
             NSLog("Spotify token refresh error: \(error.localizedDescription)")
             return nil
         }
     }
 
     private func updateAuthorizationStatus() {
-        authorizationStatusText = tokenBundle == nil ? "Not connected" : "Connected"
+        guard let tokenBundle else {
+            authorizationStatusText = persistentAuthorizationNotice ?? "Not connected"
+            return
+        }
+
+        let currentClientID = settings.spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !currentClientID.isEmpty && currentClientID != tokenBundle.clientID {
+            authorizationStatusText = "Reconnect required: Client ID changed"
+            return
+        }
+
+        if !tokenBundle.hasRequiredScopes {
+            authorizationStatusText = "Reconnect required: Spotify permissions updated"
+            return
+        }
+
+        if tokenBundle.refreshTokenExpiresSoon {
+            authorizationStatusText = "Reconnect soon: Spotify refresh token expiring"
+            return
+        }
+
+        authorizationStatusText = "Connected"
     }
 
     private func loadMenuBarArtwork(from url: URL?) {
@@ -1278,6 +1673,8 @@ struct SpotifyTrack: Equatable {
 }
 
 struct SpotifyRichInfo: Equatable {
+    var trackID: String?
+    var artistID: String?
     var progressMilliseconds: Int?
     var durationMilliseconds: Int?
     var shuffleEnabled: Bool?
@@ -1293,12 +1690,17 @@ struct SpotifyRichInfo: Equatable {
     var artistPopularity: Int?
     var artistImageURL: URL?
     var artistSpotifyURL: URL?
+    var relatedArtists: [SpotifyRelatedArtist] = []
+    var isTrackSaved: Bool?
+    var isArtistFollowed: Bool?
 
     static let empty = SpotifyRichInfo()
 
     init() {}
 
     init(playback: SpotifyPlaybackResponse) {
+        trackID = playback.item?.id
+        artistID = playback.item?.artists.first?.id
         progressMilliseconds = playback.progressMS
         durationMilliseconds = playback.item?.durationMS
         shuffleEnabled = playback.shuffleState
@@ -1335,6 +1737,24 @@ struct SpotifyRichInfo: Equatable {
 
     var hasArtistMetadata: Bool {
         artistName != nil || artistImageURL != nil || artistFollowers != nil || artistGenres?.isEmpty == false
+    }
+
+    var hasGenreTags: Bool {
+        !genreTags.isEmpty
+    }
+
+    var hasRelatedArtists: Bool {
+        !relatedArtists.isEmpty
+    }
+
+    var hasDiscoveryContent: Bool {
+        hasGenreTags || hasRelatedArtists
+    }
+
+    var genreTags: [String] {
+        Array((artistGenres ?? [])
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .prefix(6))
     }
 
     var releaseYear: String? {
@@ -1430,6 +1850,46 @@ enum SpotifyControl {
     }
 }
 
+struct ArtworkCircleView: View {
+    let url: URL?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let url {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    default:
+                        placeholder
+                    }
+                }
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay {
+            Circle()
+                .stroke(.white.opacity(0.18), lineWidth: 1)
+        }
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            Circle()
+                .fill(.white.opacity(0.12))
+            Image(systemName: "person.fill")
+                .font(.system(size: size * 0.36, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.56))
+        }
+    }
+}
+
 @MainActor
 enum SpotifyAppLauncher {
     private static let bundleIdentifier = "com.spotify.client"
@@ -1472,10 +1932,18 @@ enum SpotifyAuthorization {
     static let redirectURI = "nowplayingbar://spotify-callback"
     private static let pendingRequestKey = "spotifyPendingAuthorization"
     private static let authorizeURL = URL(string: "https://accounts.spotify.com/authorize")!
-    private static let scopes = [
+    static let requiredScopes: Set<String> = [
         "user-read-playback-state",
-        "user-read-currently-playing"
-    ].joined(separator: " ")
+        "user-read-currently-playing",
+        "user-library-read",
+        "user-library-modify",
+        "user-follow-read",
+        "user-follow-modify"
+    ]
+
+    private static var scopeString: String {
+        requiredScopes.sorted().joined(separator: " ")
+    }
 
     struct PendingRequest {
         let authorizationURL: URL
@@ -1499,7 +1967,7 @@ enum SpotifyAuthorization {
         components.queryItems = [
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: clientID),
-            URLQueryItem(name: "scope", value: scopes),
+            URLQueryItem(name: "scope", value: scopeString),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
@@ -1577,12 +2045,30 @@ enum SpotifyAuthorization {
 }
 
 struct SpotifyTokenBundle: Codable, Equatable {
+    private static let refreshTokenLifetime: TimeInterval = 60 * 60 * 24 * 30 * 6
+    private static let refreshTokenWarningLeadTime: TimeInterval = 60 * 60 * 24 * 14
+
     var accessToken: String
     var refreshToken: String
+    var clientID: String
+    var scopes: Set<String>
     var expiresAt: Date
+    var issuedAt: Date
 
     var needsRefresh: Bool {
         expiresAt.timeIntervalSinceNow < 90
+    }
+
+    var hasRequiredScopes: Bool {
+        SpotifyAuthorization.requiredScopes.isSubset(of: scopes)
+    }
+
+    var refreshTokenExpiresAt: Date {
+        issuedAt.addingTimeInterval(Self.refreshTokenLifetime)
+    }
+
+    var refreshTokenExpiresSoon: Bool {
+        refreshTokenExpiresAt.timeIntervalSinceNow < Self.refreshTokenWarningLeadTime
     }
 }
 
@@ -1590,7 +2076,7 @@ enum SpotifyTokenStore {
     private static let service = "dev.local.NowPlayingBar.spotify"
     private static let account = "oauth-token"
 
-    static func load() -> SpotifyTokenBundle? {
+    static func load(fallbackClientID: String) -> SpotifyTokenBundle? {
         var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -1601,16 +2087,80 @@ enum SpotifyTokenStore {
               let data = item as? Data
         else { return nil }
 
-        return try? JSONDecoder().decode(SpotifyTokenBundle.self, from: data)
+        if let tokenBundle = try? JSONDecoder().decode(SpotifyTokenBundle.self, from: data) {
+            return tokenBundle
+        }
+
+        if let tokenBundle = try? JSONDecoder().decode(PreRefreshExpirySpotifyTokenBundle.self, from: data) {
+            let migratedTokenBundle = SpotifyTokenBundle(
+                accessToken: tokenBundle.accessToken,
+                refreshToken: tokenBundle.refreshToken,
+                clientID: tokenBundle.clientID,
+                scopes: tokenBundle.scopes,
+                expiresAt: tokenBundle.expiresAt,
+                issuedAt: Date()
+            )
+            save(migratedTokenBundle)
+            return migratedTokenBundle
+        }
+
+        if let tokenBundle = try? JSONDecoder().decode(PreScopeSpotifyTokenBundle.self, from: data) {
+            let migratedTokenBundle = SpotifyTokenBundle(
+                accessToken: tokenBundle.accessToken,
+                refreshToken: tokenBundle.refreshToken,
+                clientID: tokenBundle.clientID,
+                scopes: [
+                    "user-read-playback-state",
+                    "user-read-currently-playing"
+                ],
+                expiresAt: tokenBundle.expiresAt,
+                issuedAt: Date()
+            )
+            save(migratedTokenBundle)
+            return migratedTokenBundle
+        }
+
+        guard !fallbackClientID.isEmpty,
+              let legacyTokenBundle = try? JSONDecoder().decode(LegacySpotifyTokenBundle.self, from: data)
+        else { return nil }
+
+        let migratedTokenBundle = SpotifyTokenBundle(
+            accessToken: legacyTokenBundle.accessToken,
+            refreshToken: legacyTokenBundle.refreshToken,
+            clientID: fallbackClientID,
+            scopes: [
+                "user-read-playback-state",
+                "user-read-currently-playing"
+            ],
+            expiresAt: legacyTokenBundle.expiresAt,
+            issuedAt: Date()
+        )
+        save(migratedTokenBundle)
+        return migratedTokenBundle
     }
 
     static func save(_ tokenBundle: SpotifyTokenBundle) {
-        delete()
-
         guard let data = try? JSONEncoder().encode(tokenBundle) else { return }
-        var query = baseQuery
-        query[kSecValueData as String] = data
-        SecItemAdd(query as CFDictionary, nil)
+
+        let attributes: [String: Any] = [
+            kSecValueData as String: data
+        ]
+        let updateStatus = SecItemUpdate(baseQuery as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess { return }
+
+        guard updateStatus == errSecItemNotFound else {
+            NSLog("Spotify token Keychain update failed: \(updateStatus)")
+            return
+        }
+
+        var addQuery = baseQuery
+        addQuery[kSecValueData as String] = data
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+
+        let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+        if addStatus != errSecSuccess {
+            NSLog("Spotify token Keychain add failed: \(addStatus)")
+        }
     }
 
     static func delete() {
@@ -1623,6 +2173,27 @@ enum SpotifyTokenStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
+    }
+
+    private struct LegacySpotifyTokenBundle: Codable {
+        let accessToken: String
+        let refreshToken: String
+        let expiresAt: Date
+    }
+
+    private struct PreRefreshExpirySpotifyTokenBundle: Codable {
+        let accessToken: String
+        let refreshToken: String
+        let clientID: String
+        let scopes: Set<String>
+        let expiresAt: Date
+    }
+
+    private struct PreScopeSpotifyTokenBundle: Codable {
+        let accessToken: String
+        let refreshToken: String
+        let clientID: String
+        let expiresAt: Date
     }
 }
 
@@ -1647,6 +2218,27 @@ enum SpotifyWebAPIClient {
         return "Spotify auth failed: \(error.localizedDescription)"
     }
 
+    static func refreshFailureMessage(for error: Error) -> String {
+        if let httpError = error as? HTTPError {
+            if httpError.message.contains("invalid_grant") {
+                return "Reconnect required: Spotify session expired"
+            }
+
+            if httpError.message.contains("invalid_client") {
+                return "Reconnect required: Spotify Client ID invalid"
+            }
+
+            return "Spotify refresh failed: \(httpError.message)"
+        }
+
+        return "Spotify refresh failed: \(error.localizedDescription)"
+    }
+
+    static func requiresReconnect(_ error: Error) -> Bool {
+        guard let httpError = error as? HTTPError else { return false }
+        return httpError.message.contains("invalid_grant") || httpError.message.contains("invalid_client")
+    }
+
     static func exchangeAuthorizationCode(code: String, codeVerifier: String, clientID: String) async throws -> SpotifyTokenBundle {
         let body = formBody([
             "grant_type": "authorization_code",
@@ -1664,11 +2256,14 @@ enum SpotifyWebAPIClient {
         return SpotifyTokenBundle(
             accessToken: response.accessToken,
             refreshToken: refreshToken,
-            expiresAt: Date().addingTimeInterval(TimeInterval(response.expiresIn))
+            clientID: clientID,
+            scopes: response.scopeSet,
+            expiresAt: Date().addingTimeInterval(TimeInterval(response.expiresIn)),
+            issuedAt: Date()
         )
     }
 
-    static func refreshToken(refreshToken: String, clientID: String) async throws -> SpotifyTokenBundle {
+    static func refreshToken(refreshToken: String, clientID: String, currentScopes: Set<String>, issuedAt: Date) async throws -> SpotifyTokenBundle {
         let body = formBody([
             "grant_type": "refresh_token",
             "refresh_token": refreshToken,
@@ -1679,7 +2274,10 @@ enum SpotifyWebAPIClient {
         return SpotifyTokenBundle(
             accessToken: response.accessToken,
             refreshToken: response.refreshToken ?? refreshToken,
-            expiresAt: Date().addingTimeInterval(TimeInterval(response.expiresIn))
+            clientID: clientID,
+            scopes: response.scopeSet.isEmpty ? currentScopes : response.scopeSet,
+            expiresAt: Date().addingTimeInterval(TimeInterval(response.expiresIn)),
+            issuedAt: issuedAt
         )
     }
 
@@ -1722,6 +2320,92 @@ enum SpotifyWebAPIClient {
         return try JSONDecoder.spotify.decode(SpotifyArtistResponse.self, from: data)
     }
 
+    static func fetchRelatedArtists(id: String, accessToken: String) async throws -> [SpotifyRelatedArtist] {
+        let url = apiBaseURL
+            .appendingPathComponent("artists")
+            .appendingPathComponent(id)
+            .appendingPathComponent("related-artists")
+        let request = authorizedRequest(url: url, accessToken: accessToken)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200..<300).contains(httpResponse.statusCode)
+        else {
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw HTTPError(statusCode: statusCode, message: responseMessage(from: data))
+        }
+
+        let responseObject = try JSONDecoder.spotify.decode(SpotifyRelatedArtistsResponse.self, from: data)
+        return responseObject.artists.map(SpotifyRelatedArtist.init(response:))
+    }
+
+    static func checkTrackSaved(trackID: String, accessToken: String) async throws -> Bool {
+        var components = URLComponents(url: apiBaseURL.appendingPathComponent("me/library/contains"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "uris", value: spotifyTrackURI(for: trackID))]
+
+        guard let url = components.url else { throw URLError(.badURL) }
+        let request = authorizedRequest(url: url, accessToken: accessToken)
+        return try await fetchBooleanFlag(request: request)
+    }
+
+    static func setTrackSaved(trackID: String, saved: Bool, accessToken: String) async throws {
+        var components = URLComponents(url: apiBaseURL.appendingPathComponent("me/library"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "uris", value: spotifyTrackURI(for: trackID))]
+
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = authorizedRequest(url: url, accessToken: accessToken)
+        request.httpMethod = saved ? "PUT" : "DELETE"
+        try await performEmptyRequest(request)
+    }
+
+    private static func spotifyTrackURI(for trackID: String) -> String {
+        "spotify:track:\(trackID)"
+    }
+
+    static func checkArtistFollowed(artistID: String, accessToken: String) async throws -> Bool {
+        var components = URLComponents(url: apiBaseURL.appendingPathComponent("me/library/contains"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "uris", value: spotifyArtistURI(for: artistID))]
+
+        guard let url = components.url else { throw URLError(.badURL) }
+        let request = authorizedRequest(url: url, accessToken: accessToken)
+        return try await fetchBooleanFlag(request: request)
+    }
+
+    static func setArtistFollowed(artistID: String, followed: Bool, accessToken: String) async throws {
+        do {
+            try await setLibraryItem(uri: spotifyArtistURI(for: artistID), saved: followed, accessToken: accessToken)
+        } catch {
+            try await setArtistFollowedWithLegacyEndpoint(artistID: artistID, followed: followed, accessToken: accessToken)
+        }
+    }
+
+    private static func spotifyArtistURI(for artistID: String) -> String {
+        "spotify:artist:\(artistID)"
+    }
+
+    private static func setLibraryItem(uri: String, saved: Bool, accessToken: String) async throws {
+        var components = URLComponents(url: apiBaseURL.appendingPathComponent("me/library"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "uris", value: uri)]
+
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = authorizedRequest(url: url, accessToken: accessToken)
+        request.httpMethod = saved ? "PUT" : "DELETE"
+        try await performEmptyRequest(request)
+    }
+
+    private static func setArtistFollowedWithLegacyEndpoint(artistID: String, followed: Bool, accessToken: String) async throws {
+        var components = URLComponents(url: apiBaseURL.appendingPathComponent("me/following"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "type", value: "artist"),
+            URLQueryItem(name: "ids", value: artistID)
+        ]
+
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = authorizedRequest(url: url, accessToken: accessToken)
+        request.httpMethod = followed ? "PUT" : "DELETE"
+        try await performEmptyRequest(request)
+    }
+
     private static func authorizedRequest(url: URL, accessToken: String) -> URLRequest {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
@@ -1748,6 +2432,28 @@ enum SpotifyWebAPIClient {
         return try JSONDecoder.spotify.decode(SpotifyTokenResponse.self, from: data)
     }
 
+    private static func fetchBooleanFlag(request: URLRequest) async throws -> Bool {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200..<300).contains(httpResponse.statusCode)
+        else {
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw HTTPError(statusCode: statusCode, message: responseMessage(from: data))
+        }
+
+        return (try JSONDecoder.spotify.decode([Bool].self, from: data)).first ?? false
+    }
+
+    private static func performEmptyRequest(_ request: URLRequest) async throws {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200..<300).contains(httpResponse.statusCode)
+        else {
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw HTTPError(statusCode: statusCode, message: responseMessage(from: data))
+        }
+    }
+
     private static func formBody(_ values: [String: String]) -> Data {
         var components = URLComponents()
         components.queryItems = values.map { URLQueryItem(name: $0.key, value: $0.value) }
@@ -1771,11 +2477,19 @@ struct SpotifyTokenResponse: Codable {
     let accessToken: String
     let refreshToken: String?
     let expiresIn: Int
+    let scope: String?
+
+    var scopeSet: Set<String> {
+        Set((scope ?? "")
+            .split(separator: " ")
+            .map(String.init))
+    }
 
     enum CodingKeys: String, CodingKey {
         case accessToken = "access_token"
         case refreshToken = "refresh_token"
         case expiresIn = "expires_in"
+        case scope
     }
 }
 
@@ -1852,6 +2566,7 @@ struct SpotifyArtistSummary: Codable {
 }
 
 struct SpotifyArtistResponse: Codable {
+    let id: String
     let name: String
     let genres: [String]
     let followers: SpotifyFollowers?
@@ -1860,6 +2575,7 @@ struct SpotifyArtistResponse: Codable {
     let externalURLs: SpotifyExternalURLs
 
     enum CodingKeys: String, CodingKey {
+        case id
         case name
         case genres
         case followers
@@ -1867,6 +2583,30 @@ struct SpotifyArtistResponse: Codable {
         case images
         case externalURLs = "external_urls"
     }
+}
+
+struct SpotifyRelatedArtistsResponse: Codable {
+    let artists: [SpotifyArtistResponse]
+}
+
+struct SpotifyRelatedArtist: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let imageURL: URL?
+    let spotifyURL: URL?
+    let genres: [String]
+
+    init(response: SpotifyArtistResponse) {
+        id = response.id
+        name = response.name
+        imageURL = response.images.smallestURL
+        spotifyURL = response.externalURLs.spotifyURL
+        genres = response.genres
+    }
+}
+
+struct SpotifyIDsBody: Encodable {
+    let ids: [String]
 }
 
 struct SpotifyFollowers: Codable {
@@ -2008,6 +2748,10 @@ extension Array {
 extension Array where Element == SpotifyImage {
     var largestURL: URL? {
         sorted { ($0.width ?? 0) > ($1.width ?? 0) }.first?.url
+    }
+
+    var smallestURL: URL? {
+        sorted { ($0.width ?? Int.max) < ($1.width ?? Int.max) }.first?.url
     }
 }
 

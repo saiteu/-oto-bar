@@ -81,24 +81,31 @@ Sources/NowPlayingBar/NowPlayingBarApp.swift
 - Spotify アプリを開くボタン
 - Spotify Web API のPKCE接続
   - Client ID は `UserDefaults` に保存
-  - access token / refresh token はKeychainに保存
+  - access token / refresh token は、発行時のClient IDとOAuth scopesと一緒にKeychainに保存
+  - token refresh時は設定欄の現在値ではなく、tokenに紐づくClient IDを使う
+  - access token は自動更新するが、Spotifyのrefresh token自体は6ヶ月で失効するため、完全な永久接続は不可
+  - refresh token失効時は `Reconnect required: Spotify session expired` を維持し、次回ポーリングで `Not connected` に上書きしない
+  - 旧Keychain形式は、設定欄にClient IDが残っている場合だけ移行する
+  - 新しいAPI権限が増えた時は `Reconnect required: Spotify permissions updated` を表示
   - Redirect URI は `nowplayingbar://spotify-callback`
 - Web API接続時、popover に再生位置、shuffle/repeat、人気度、リリース年、explicit、アーティスト画像、
   ジャンル、フォロワー数、アーティスト人気度を表示
-- popover 背景はアルバムジャケットを全面表示し、曲情報・再生操作・補助操作を下部HUDとして直接オーバーレイ
-- popover は `430 x 580` に固定し、内容が下部で見切れないようにしている
+- Web API接続時、Genre Tags、Artist Orbit、Saved track状態、Followed artist状態を表示
+- Saved track / Follow artist はポップオーバー下部の小さいトグルボタンから操作可能
+- Saved track と Followed artist の状態確認はSpotify推奨の `/me/library` endpoint を使う。
+  旧 `/me/tracks` 系と旧 `/me/following` 系はDeprecated扱い
+- Artist follow/unfollow は `/me/library` を優先し、失敗時だけ旧 `/me/following` endpoint にフォールバック
+- 権限不足や再認証が必要な時は、設定画面だけでなくpopover内にも短い通知を出す
+- popover は `430 x 430` のジャケット正方形に合わせ、曲情報・再生操作・補助操作を前面HUDとして直接オーバーレイ
 - 再生操作と補助操作は丸いmaterialアイコンボタン。hover時に明るくなり、軽く拡大する
 - popover のジャケットとアーティストカードからSpotifyを開ける
 - Spotify API設定とMenu Bar幅設定はpopover内のDisclosureGroupではなく、歯車ボタンから開く別ウィンドウに移動
 - popover 下部は小さなアイコンボタンだけに整理
-  - Refresh
   - Open Spotify
   - Settings
-- Quitはpopoverから外し、設定ウィンドウ内に配置
+- Refresh と Quit はpopoverから外し、設定ウィンドウ内に配置
 - Spotify が操作不可の状態では操作ボタンを disabled
 - メニューバーのジャケット画像を中央クロップ + 角丸で表示
-- Refresh
-- Quit
 
 AppleScript controls:
 
